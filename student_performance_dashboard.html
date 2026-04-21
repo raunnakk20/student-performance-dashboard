@@ -1,0 +1,789 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Student Performance Analysis Dashboard</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Mono:wght@300;400;500&family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0a0e1a;
+    --surface: #111827;
+    --surface2: #1a2235;
+    --border: #1e2d45;
+    --accent1: #f97316;
+    --accent2: #3b82f6;
+    --accent3: #10b981;
+    --accent4: #f59e0b;
+    --accent5: #ec4899;
+    --text: #f1f5f9;
+    --muted: #64748b;
+    --soft: #94a3b8;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Outfit', sans-serif;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* Background grid */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(59,130,246,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(59,130,246,0.03) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .container { max-width: 1400px; margin: 0 auto; padding: 0 24px; position: relative; z-index: 1; }
+
+  /* Header */
+  header {
+    padding: 40px 0 30px;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 40px;
+    animation: slideDown 0.6s ease both;
+  }
+  .header-top { display: flex; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; gap: 16px; }
+  .header-badge {
+    display: inline-flex; align-items: center; gap: 8px;
+    background: rgba(249,115,22,0.1); border: 1px solid rgba(249,115,22,0.3);
+    color: var(--accent1); padding: 6px 14px; border-radius: 100px;
+    font-family: 'DM Mono', monospace; font-size: 11px; font-weight: 500;
+    letter-spacing: 0.1em; text-transform: uppercase; margin-bottom: 14px;
+  }
+  .header-badge::before { content: '◉'; animation: pulse 2s infinite; }
+  h1 {
+    font-family: 'DM Serif Display', serif;
+    font-size: clamp(2rem, 4vw, 3.2rem);
+    line-height: 1.1;
+    letter-spacing: -0.02em;
+  }
+  h1 span { color: var(--accent1); font-style: italic; }
+  .header-sub { color: var(--muted); font-size: 14px; margin-top: 10px; font-weight: 300; }
+  .header-meta {
+    display: flex; gap: 20px; flex-wrap: wrap;
+  }
+  .meta-pill {
+    background: var(--surface); border: 1px solid var(--border);
+    padding: 8px 18px; border-radius: 8px;
+    font-family: 'DM Mono', monospace; font-size: 12px; color: var(--soft);
+  }
+  .meta-pill strong { color: var(--text); font-size: 18px; display: block; }
+
+  /* KPI Cards */
+  .kpi-grid {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 16px; margin-bottom: 40px;
+    animation: fadeUp 0.6s ease 0.1s both;
+  }
+  .kpi-card {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 14px; padding: 22px 24px;
+    position: relative; overflow: hidden;
+    transition: transform 0.2s, border-color 0.2s;
+  }
+  .kpi-card:hover { transform: translateY(-2px); border-color: var(--accent2); }
+  .kpi-card::after {
+    content: ''; position: absolute; top: 0; left: 0; right: 0; height: 2px;
+  }
+  .kpi-card.orange::after { background: var(--accent1); }
+  .kpi-card.blue::after { background: var(--accent2); }
+  .kpi-card.green::after { background: var(--accent3); }
+  .kpi-card.yellow::after { background: var(--accent4); }
+  .kpi-card.pink::after { background: var(--accent5); }
+  .kpi-label { font-size: 11px; text-transform: uppercase; letter-spacing: 0.1em; color: var(--muted); font-family: 'DM Mono', monospace; margin-bottom: 10px; }
+  .kpi-value { font-family: 'DM Serif Display', serif; font-size: 2.4rem; }
+  .kpi-card.orange .kpi-value { color: var(--accent1); }
+  .kpi-card.blue .kpi-value { color: var(--accent2); }
+  .kpi-card.green .kpi-value { color: var(--accent3); }
+  .kpi-card.yellow .kpi-value { color: var(--accent4); }
+  .kpi-card.pink .kpi-value { color: var(--accent5); }
+  .kpi-sub { font-size: 12px; color: var(--soft); margin-top: 4px; }
+  .kpi-trend { position: absolute; right: 20px; bottom: 20px; font-size: 11px; font-family: 'DM Mono', monospace; }
+  .up { color: var(--accent3); } .down { color: var(--accent5); }
+
+  /* Section Tabs */
+  .tabs-row {
+    display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 30px;
+    animation: fadeUp 0.6s ease 0.2s both;
+  }
+  .tab-btn {
+    background: var(--surface); border: 1px solid var(--border);
+    color: var(--muted); padding: 10px 20px; border-radius: 8px;
+    font-family: 'Outfit', sans-serif; font-size: 13px; font-weight: 500;
+    cursor: pointer; transition: all 0.2s;
+  }
+  .tab-btn:hover { color: var(--text); border-color: var(--accent2); }
+  .tab-btn.active { background: var(--accent2); border-color: var(--accent2); color: white; }
+
+  /* Chart Sections */
+  .section { display: none; animation: fadeUp 0.4s ease both; }
+  .section.active { display: block; }
+
+  .charts-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; margin-bottom: 24px; }
+  .chart-full { grid-column: 1 / -1; }
+  @media (max-width: 900px) { .charts-grid { grid-template-columns: 1fr; } .chart-full { grid-column: unset; } }
+
+  .chart-card {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 16px; padding: 28px;
+    transition: border-color 0.2s;
+  }
+  .chart-card:hover { border-color: rgba(59,130,246,0.3); }
+  .chart-title {
+    font-family: 'DM Serif Display', serif; font-size: 1.15rem; margin-bottom: 6px;
+  }
+  .chart-desc { font-size: 12px; color: var(--muted); margin-bottom: 24px; font-family: 'DM Mono', monospace; }
+  .chart-wrap { position: relative; height: 280px; }
+  .chart-wrap.tall { height: 360px; }
+
+  /* Table */
+  .table-wrap { overflow-x: auto; margin-top: 10px; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  thead th {
+    text-align: left; padding: 10px 16px;
+    background: var(--surface2); color: var(--soft);
+    font-family: 'DM Mono', monospace; font-size: 11px;
+    text-transform: uppercase; letter-spacing: 0.08em;
+    border-bottom: 1px solid var(--border);
+  }
+  tbody tr { border-bottom: 1px solid var(--border); transition: background 0.15s; }
+  tbody tr:hover { background: var(--surface2); }
+  tbody td { padding: 11px 16px; color: var(--soft); }
+  .badge {
+    display: inline-block; padding: 3px 10px; border-radius: 100px;
+    font-size: 11px; font-family: 'DM Mono', monospace; font-weight: 500;
+  }
+  .badge-green { background: rgba(16,185,129,0.15); color: var(--accent3); }
+  .badge-yellow { background: rgba(245,158,11,0.15); color: var(--accent4); }
+  .badge-red { background: rgba(239,68,68,0.15); color: #ef4444; }
+  .badge-blue { background: rgba(59,130,246,0.15); color: var(--accent2); }
+  .rank { font-family: 'DM Mono', monospace; color: var(--muted); font-size: 12px; }
+  .student-name { color: var(--text); font-weight: 500; }
+
+  /* Progress bars */
+  .prog-bar { background: var(--border); border-radius: 100px; height: 6px; margin-top: 4px; }
+  .prog-fill { height: 100%; border-radius: 100px; transition: width 1s ease; }
+
+  /* Difficulty indicator */
+  .diff-grid { display: grid; gap: 14px; margin-top: 10px; }
+  .diff-row { display: flex; align-items: center; gap: 14px; }
+  .diff-name { min-width: 120px; font-size: 13px; color: var(--soft); }
+  .diff-bar-wrap { flex: 1; background: var(--border); border-radius: 100px; height: 10px; }
+  .diff-fill { height: 100%; border-radius: 100px; }
+  .diff-pct { min-width: 40px; text-align: right; font-family: 'DM Mono', monospace; font-size: 12px; color: var(--muted); }
+
+  /* Animations */
+  @keyframes slideDown { from { opacity:0; transform:translateY(-20px); } to { opacity:1; transform:translateY(0); } }
+  @keyframes fadeUp { from { opacity:0; transform:translateY(16px); } to { opacity:1; transform:translateY(0); } }
+  @keyframes pulse { 0%,100%{opacity:1;} 50%{opacity:0.4;} }
+
+  /* Footer */
+  footer { border-top: 1px solid var(--border); padding: 30px 0; margin-top: 50px; text-align: center; }
+  footer p { font-size: 12px; color: var(--muted); font-family: 'DM Mono', monospace; }
+</style>
+</head>
+<body>
+<div class="container">
+
+  <!-- Header -->
+  <header>
+    <div class="header-top">
+      <div>
+        <div class="header-badge">Data Interpretation Project</div>
+        <h1>Student <span>Performance</span><br>Analysis Report</h1>
+        <p class="header-sub">Academic Year 2023–24 · B.Tech Engineering · 6 Semesters · 120 Students</p>
+      </div>
+      <div class="header-meta">
+        <div class="meta-pill"><strong>120</strong>Total Students</div>
+        <div class="meta-pill"><strong>6</strong>Semesters</div>
+        <div class="meta-pill"><strong>8</strong>Subjects</div>
+      </div>
+    </div>
+  </header>
+
+  <!-- KPI Cards -->
+  <div class="kpi-grid">
+    <div class="kpi-card orange">
+      <div class="kpi-label">Overall Pass %</div>
+      <div class="kpi-value">78.3%</div>
+      <div class="kpi-sub">Across all semesters</div>
+      <div class="kpi-trend up">▲ +4.2% vs last yr</div>
+    </div>
+    <div class="kpi-card blue">
+      <div class="kpi-label">Avg Class Marks</div>
+      <div class="kpi-value">61.4</div>
+      <div class="kpi-sub">Out of 100</div>
+      <div class="kpi-trend up">▲ +2.1 pts</div>
+    </div>
+    <div class="kpi-card green">
+      <div class="kpi-label">Toppers (≥80)</div>
+      <div class="kpi-value">26</div>
+      <div class="kpi-sub">21.7% of class</div>
+      <div class="kpi-trend up">▲ +3 students</div>
+    </div>
+    <div class="kpi-card yellow">
+      <div class="kpi-label">Weak Students</div>
+      <div class="kpi-value">18</div>
+      <div class="kpi-sub">Scored below 40</div>
+      <div class="kpi-trend down">▼ −2 improved</div>
+    </div>
+    <div class="kpi-card pink">
+      <div class="kpi-label">Hardest Subject</div>
+      <div class="kpi-value" style="font-size:1.5rem;">DSA</div>
+      <div class="kpi-sub">Avg score: 48.2</div>
+      <div class="kpi-trend down">▼ 38% fail rate</div>
+    </div>
+  </div>
+
+  <!-- Tabs -->
+  <div class="tabs-row">
+    <button class="tab-btn active" onclick="showTab('semester')">📈 Semester Trends</button>
+    <button class="tab-btn" onclick="showTab('pass')">✅ Pass % Analysis</button>
+    <button class="tab-btn" onclick="showTab('subject')">📚 Subject Difficulty</button>
+    <button class="tab-btn" onclick="showTab('categories')">🏆 Topper / Avg / Weak</button>
+    <button class="tab-btn" onclick="showTab('grade')">🎓 Grade Distribution</button>
+  </div>
+
+  <!-- ===== TAB 1: Semester Trends ===== -->
+  <div class="section active" id="tab-semester">
+    <div class="charts-grid">
+      <div class="chart-card chart-full">
+        <div class="chart-title">Semester-wise Average Marks Trend</div>
+        <div class="chart-desc">Mean score of all students across 6 semesters</div>
+        <div class="chart-wrap tall"><canvas id="semTrendChart"></canvas></div>
+      </div>
+      <div class="chart-card">
+        <div class="chart-title">Top Score vs Class Average</div>
+        <div class="chart-desc">Topper benchmark vs class mean per semester</div>
+        <div class="chart-wrap"><canvas id="semCompareChart"></canvas></div>
+      </div>
+      <div class="chart-card">
+        <div class="chart-title">Standard Deviation (Score Spread)</div>
+        <div class="chart-desc">Higher SD = more unequal performance</div>
+        <div class="chart-wrap"><canvas id="semSdChart"></canvas></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== TAB 2: Pass % ===== -->
+  <div class="section" id="tab-pass">
+    <div class="charts-grid">
+      <div class="chart-card chart-full">
+        <div class="chart-title">Pass % per Semester</div>
+        <div class="chart-desc">Percentage of students passing each semester (pass mark: 40)</div>
+        <div class="chart-wrap tall"><canvas id="passChart"></canvas></div>
+      </div>
+      <div class="chart-card">
+        <div class="chart-title">Pass % by Subject</div>
+        <div class="chart-desc">Which subjects have the highest failure rates?</div>
+        <div class="chart-wrap"><canvas id="passSubjectChart"></canvas></div>
+      </div>
+      <div class="chart-card">
+        <div class="chart-title">Year-on-Year Pass Comparison</div>
+        <div class="chart-desc">2022–23 vs 2023–24 overall pass rates</div>
+        <div class="chart-wrap"><canvas id="passYoyChart"></canvas></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== TAB 3: Subject Difficulty ===== -->
+  <div class="section" id="tab-subject">
+    <div class="charts-grid">
+      <div class="chart-card chart-full">
+        <div class="chart-title">Subject-wise Average Score</div>
+        <div class="chart-desc">Lower score = higher difficulty. Sorted by difficulty.</div>
+        <div class="chart-wrap tall"><canvas id="subjectBarChart"></canvas></div>
+      </div>
+      <div class="chart-card">
+        <div class="chart-title">Difficulty Radar</div>
+        <div class="chart-desc">Multi-dimensional subject comparison</div>
+        <div class="chart-wrap"><canvas id="subjectRadarChart"></canvas></div>
+      </div>
+      <div class="chart-card">
+        <div class="chart-title">Difficulty Index</div>
+        <div class="chart-desc">Based on avg score & fail rate combined</div>
+        <div style="margin-top:10px;" class="diff-grid" id="diffGrid"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== TAB 4: Topper / Avg / Weak ===== -->
+  <div class="section" id="tab-categories">
+    <div class="charts-grid">
+      <div class="chart-card">
+        <div class="chart-title">Category Distribution</div>
+        <div class="chart-desc">Toppers ≥80, Average 40–79, Weak &lt;40</div>
+        <div class="chart-wrap"><canvas id="catPieChart"></canvas></div>
+      </div>
+      <div class="chart-card">
+        <div class="chart-title">Category Trends Over Semesters</div>
+        <div class="chart-desc">How categories shift across semesters</div>
+        <div class="chart-wrap"><canvas id="catTrendChart"></canvas></div>
+      </div>
+      <div class="chart-card chart-full">
+        <div class="chart-title">Top 10 Performing Students</div>
+        <div class="chart-desc">Ranked by cumulative average across all semesters</div>
+        <div class="table-wrap">
+          <table id="topperTable"></table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== TAB 5: Grade Distribution ===== -->
+  <div class="section" id="tab-grade">
+    <div class="charts-grid">
+      <div class="chart-card">
+        <div class="chart-title">Overall Grade Distribution</div>
+        <div class="chart-desc">O, A+, A, B+, B, C, F — all semesters combined</div>
+        <div class="chart-wrap"><canvas id="gradePieChart"></canvas></div>
+      </div>
+      <div class="chart-card">
+        <div class="chart-title">Grade Distribution per Semester</div>
+        <div class="chart-desc">Stacked view of grade spread across semesters</div>
+        <div class="chart-wrap"><canvas id="gradeStackChart"></canvas></div>
+      </div>
+      <div class="chart-card chart-full">
+        <div class="chart-title">Grade Summary Table</div>
+        <div class="chart-desc">Number of students in each grade bracket per semester</div>
+        <div class="table-wrap"><table id="gradeTable"></table></div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<footer>
+  <div class="container">
+    <p>Data Interpretation Project · Student Performance Analysis Dashboard · Academic Year 2023–24</p>
+  </div>
+</footer>
+
+<script>
+// =========================================================
+// DATA
+// =========================================================
+const semesters = ['Sem 1', 'Sem 2', 'Sem 3', 'Sem 4', 'Sem 5', 'Sem 6'];
+const avgMarks   = [54.2, 57.8, 60.1, 62.4, 65.7, 68.3];
+const topScores  = [88, 91, 89, 93, 95, 97];
+const stdDev     = [14.2, 13.8, 15.1, 12.9, 11.4, 10.8];
+const passPercent= [68, 72, 74, 78, 83, 86];
+const prevYearPass=[64, 68, 70, 74, 79, 82];
+
+const subjects = ['DSA','Maths-III','DBMS','OS','CN','Maths-IV','SE','AI/ML'];
+const subjectAvg = [48.2, 52.6, 58.4, 61.7, 63.2, 64.8, 67.5, 71.3];
+const subjectFail= [38, 32, 24, 20, 17, 15, 12, 8];
+
+const gradeLabels = ['O (≥90)', 'A+ (80-89)', 'A (70-79)', 'B+ (60-69)', 'B (50-59)', 'C (40-49)', 'F (<40)'];
+const gradeColors = ['#10b981','#3b82f6','#6366f1','#f59e0b','#f97316','#94a3b8','#ef4444'];
+const gradeData   = [8, 18, 24, 28, 22, 12, 8];
+
+const gradePerSem = [
+  [2, 4, 7, 10, 12, 9, 8],
+  [3, 5, 8, 11, 11, 8, 6],
+  [3, 6, 9, 11, 10, 8, 5],
+  [4, 8, 11, 12, 9, 7, 4],
+  [6, 10, 12, 10, 8, 5, 3],
+  [8, 12, 14, 8, 6, 3, 2]
+];
+
+const catToppers = [12, 14, 15, 18, 21, 26];
+const catAverage = [82, 84, 86, 88, 85, 76];
+const catWeak    = [26, 22, 19, 14, 14, 18];
+
+const topStudents = [
+  {rank:1, name:'Priya Sharma',    rollNo:'2021CS001', avg:87.3, category:'Topper', trend:'↑'},
+  {rank:2, name:'Arjun Mehta',     rollNo:'2021CS047', avg:85.8, category:'Topper', trend:'↑'},
+  {rank:3, name:'Sneha Patel',     rollNo:'2021CS023', avg:84.2, category:'Topper', trend:'→'},
+  {rank:4, name:'Rahul Verma',     rollNo:'2021CS088', avg:83.6, category:'Topper', trend:'↑'},
+  {rank:5, name:'Anjali Singh',    rollNo:'2021CS012', avg:82.1, category:'Topper', trend:'↑'},
+  {rank:6, name:'Vikram Nair',     rollNo:'2021CS056', avg:81.5, category:'Topper', trend:'→'},
+  {rank:7, name:'Divya Rao',       rollNo:'2021CS034', avg:80.9, category:'Topper', trend:'↑'},
+  {rank:8, name:'Karan Gupta',     rollNo:'2021CS071', avg:79.4, category:'Average', trend:'↑'},
+  {rank:9, name:'Meera Iyer',      rollNo:'2021CS019', avg:78.6, category:'Average', trend:'↑'},
+  {rank:10,name:'Rohan Joshi',     rollNo:'2021CS062', avg:77.2, category:'Average', trend:'→'},
+];
+
+// =========================================================
+// CHART DEFAULTS
+// =========================================================
+Chart.defaults.color = '#64748b';
+Chart.defaults.font.family = 'DM Mono, monospace';
+Chart.defaults.font.size = 11;
+
+const gridOpts = {
+  color: 'rgba(30,45,69,0.8)',
+  borderColor: 'rgba(30,45,69,0.8)'
+};
+
+function makeGradient(ctx, color1, color2) {
+  const g = ctx.createLinearGradient(0, 0, 0, 300);
+  g.addColorStop(0, color1);
+  g.addColorStop(1, color2);
+  return g;
+}
+
+// =========================================================
+// TAB 1 CHARTS
+// =========================================================
+(function() {
+  const ctx1 = document.getElementById('semTrendChart').getContext('2d');
+  const grad1 = makeGradient(ctx1, 'rgba(249,115,22,0.3)', 'rgba(249,115,22,0.02)');
+  new Chart(ctx1, {
+    type: 'line',
+    data: {
+      labels: semesters,
+      datasets: [{
+        label: 'Class Average',
+        data: avgMarks,
+        borderColor: '#f97316',
+        backgroundColor: grad1,
+        fill: true,
+        tension: 0.45,
+        pointRadius: 6,
+        pointBackgroundColor: '#f97316',
+        pointBorderColor: '#0a0e1a',
+        pointBorderWidth: 2,
+      }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { display: false }, tooltip: { backgroundColor: '#1a2235', titleColor: '#f1f5f9', bodyColor: '#94a3b8', borderColor: '#1e2d45', borderWidth: 1 } },
+      scales: {
+        x: { grid: gridOpts },
+        y: { grid: gridOpts, min: 40, max: 100, ticks: { callback: v => v + '%' } }
+      }
+    }
+  });
+
+  const ctx2 = document.getElementById('semCompareChart').getContext('2d');
+  new Chart(ctx2, {
+    type: 'line',
+    data: {
+      labels: semesters,
+      datasets: [
+        { label: 'Top Score', data: topScores, borderColor: '#10b981', backgroundColor: 'transparent', tension: 0.4, pointRadius: 5, pointBackgroundColor: '#10b981', pointBorderColor: '#0a0e1a', pointBorderWidth: 2 },
+        { label: 'Class Avg', data: avgMarks, borderColor: '#3b82f6', backgroundColor: 'transparent', tension: 0.4, borderDash: [5,4], pointRadius: 5, pointBackgroundColor: '#3b82f6', pointBorderColor: '#0a0e1a', pointBorderWidth: 2 }
+      ]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { labels: { color: '#94a3b8', boxWidth: 12 } }, tooltip: { backgroundColor: '#1a2235', titleColor: '#f1f5f9', bodyColor: '#94a3b8', borderColor: '#1e2d45', borderWidth: 1 } },
+      scales: { x: { grid: gridOpts }, y: { grid: gridOpts, min: 40, max: 100 } }
+    }
+  });
+
+  const ctx3 = document.getElementById('semSdChart').getContext('2d');
+  const grad3 = makeGradient(ctx3, 'rgba(99,102,241,0.4)', 'rgba(99,102,241,0.02)');
+  new Chart(ctx3, {
+    type: 'bar',
+    data: {
+      labels: semesters,
+      datasets: [{ label: 'Std Deviation', data: stdDev, backgroundColor: grad3, borderColor: '#6366f1', borderWidth: 1.5, borderRadius: 6 }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { display: false }, tooltip: { backgroundColor: '#1a2235', titleColor: '#f1f5f9', bodyColor: '#94a3b8', borderColor: '#1e2d45', borderWidth: 1 } },
+      scales: { x: { grid: gridOpts }, y: { grid: gridOpts } }
+    }
+  });
+})();
+
+// =========================================================
+// TAB 2 CHARTS
+// =========================================================
+(function() {
+  const ctx = document.getElementById('passChart').getContext('2d');
+  const grad = makeGradient(ctx, 'rgba(16,185,129,0.4)', 'rgba(16,185,129,0.03)');
+  new Chart(ctx, {
+    type: 'line',
+    data: {
+      labels: semesters,
+      datasets: [{
+        label: 'Pass %',
+        data: passPercent,
+        borderColor: '#10b981',
+        backgroundColor: grad,
+        fill: true,
+        tension: 0.4,
+        pointRadius: 7,
+        pointBackgroundColor: '#10b981',
+        pointBorderColor: '#0a0e1a',
+        pointBorderWidth: 3,
+      }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: {
+        legend: { display: false },
+        tooltip: { backgroundColor: '#1a2235', titleColor: '#f1f5f9', bodyColor: '#94a3b8', borderColor: '#1e2d45', borderWidth: 1, callbacks: { label: ctx => ` Pass: ${ctx.raw}%` } }
+      },
+      scales: {
+        x: { grid: gridOpts },
+        y: { grid: gridOpts, min: 50, max: 100, ticks: { callback: v => v + '%' } }
+      }
+    }
+  });
+
+  const ctx2 = document.getElementById('passSubjectChart').getContext('2d');
+  const passSubj = subjects.map((_, i) => 100 - subjectFail[i]);
+  new Chart(ctx2, {
+    type: 'bar',
+    data: {
+      labels: subjects,
+      datasets: [{
+        data: passSubj,
+        backgroundColor: passSubj.map(v => v < 70 ? 'rgba(239,68,68,0.6)' : v < 85 ? 'rgba(245,158,11,0.6)' : 'rgba(16,185,129,0.6)'),
+        borderColor:      passSubj.map(v => v < 70 ? '#ef4444' : v < 85 ? '#f59e0b' : '#10b981'),
+        borderWidth: 1.5, borderRadius: 6
+      }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { display: false }, tooltip: { backgroundColor: '#1a2235', titleColor: '#f1f5f9', bodyColor: '#94a3b8', borderColor: '#1e2d45', borderWidth: 1, callbacks: { label: ctx => ` Pass rate: ${ctx.raw}%` } } },
+      scales: {
+        x: { grid: gridOpts },
+        y: { grid: gridOpts, min: 50, max: 100, ticks: { callback: v => v + '%' } }
+      }
+    }
+  });
+
+  const ctx3 = document.getElementById('passYoyChart').getContext('2d');
+  new Chart(ctx3, {
+    type: 'bar',
+    data: {
+      labels: semesters,
+      datasets: [
+        { label: '2022–23', data: prevYearPass, backgroundColor: 'rgba(100,116,139,0.4)', borderColor: '#64748b', borderWidth: 1.5, borderRadius: 4 },
+        { label: '2023–24', data: passPercent, backgroundColor: 'rgba(59,130,246,0.5)', borderColor: '#3b82f6', borderWidth: 1.5, borderRadius: 4 }
+      ]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { labels: { color: '#94a3b8', boxWidth: 12 } }, tooltip: { backgroundColor: '#1a2235', titleColor: '#f1f5f9', bodyColor: '#94a3b8', borderColor: '#1e2d45', borderWidth: 1 } },
+      scales: {
+        x: { grid: gridOpts },
+        y: { grid: gridOpts, min: 50, max: 100, ticks: { callback: v => v + '%' } }
+      }
+    }
+  });
+})();
+
+// =========================================================
+// TAB 3 CHARTS
+// =========================================================
+(function() {
+  const ctx1 = document.getElementById('subjectBarChart').getContext('2d');
+  const colors = subjectAvg.map(v => v < 55 ? 'rgba(239,68,68,0.65)' : v < 65 ? 'rgba(245,158,11,0.65)' : 'rgba(16,185,129,0.65)');
+  const bcolors = subjectAvg.map(v => v < 55 ? '#ef4444' : v < 65 ? '#f59e0b' : '#10b981');
+  new Chart(ctx1, {
+    type: 'bar',
+    data: {
+      labels: subjects,
+      datasets: [{ label: 'Avg Score', data: subjectAvg, backgroundColor: colors, borderColor: bcolors, borderWidth: 1.5, borderRadius: 6 }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { display: false }, tooltip: { backgroundColor: '#1a2235', titleColor: '#f1f5f9', bodyColor: '#94a3b8', borderColor: '#1e2d45', borderWidth: 1 } },
+      scales: {
+        x: { grid: gridOpts },
+        y: { grid: gridOpts, min: 30, max: 90 }
+      }
+    }
+  });
+
+  const ctx2 = document.getElementById('subjectRadarChart').getContext('2d');
+  new Chart(ctx2, {
+    type: 'radar',
+    data: {
+      labels: subjects,
+      datasets: [
+        { label: 'Avg Score', data: subjectAvg, borderColor: '#3b82f6', backgroundColor: 'rgba(59,130,246,0.15)', pointBackgroundColor: '#3b82f6', pointBorderColor: '#0a0e1a', pointBorderWidth: 2, pointRadius: 5 },
+        { label: 'Pass Rate', data: subjects.map((_,i)=>100-subjectFail[i]), borderColor: '#10b981', backgroundColor: 'rgba(16,185,129,0.1)', pointBackgroundColor: '#10b981', pointBorderColor: '#0a0e1a', pointBorderWidth: 2, pointRadius: 5 }
+      ]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { labels: { color: '#94a3b8', boxWidth: 12 } }, tooltip: { backgroundColor: '#1a2235', titleColor: '#f1f5f9', bodyColor: '#94a3b8', borderColor: '#1e2d45', borderWidth: 1 } },
+      scales: {
+        r: {
+          grid: { color: 'rgba(30,45,69,0.8)' },
+          angleLines: { color: 'rgba(30,45,69,0.8)' },
+          pointLabels: { color: '#94a3b8', font: { size: 11 } },
+          ticks: { display: false },
+          min: 0, max: 100
+        }
+      }
+    }
+  });
+
+  // Difficulty index bars
+  const diffGrid = document.getElementById('diffGrid');
+  const diffIndex = subjects.map((s, i) => ({
+    name: s,
+    index: Math.round((100 - subjectAvg[i]) * 0.6 + subjectFail[i] * 0.4),
+    fail: subjectFail[i]
+  })).sort((a,b) => b.index - a.index);
+
+  diffIndex.forEach(d => {
+    const color = d.index > 60 ? '#ef4444' : d.index > 40 ? '#f59e0b' : '#10b981';
+    diffGrid.innerHTML += `
+      <div class="diff-row">
+        <span class="diff-name">${d.name}</span>
+        <div class="diff-bar-wrap">
+          <div class="diff-fill" style="width:${d.index}%;background:${color};height:10px;border-radius:100px;"></div>
+        </div>
+        <span class="diff-pct">${d.index}</span>
+      </div>
+    `;
+  });
+})();
+
+// =========================================================
+// TAB 4 CHARTS
+// =========================================================
+(function() {
+  const ctx1 = document.getElementById('catPieChart').getContext('2d');
+  new Chart(ctx1, {
+    type: 'doughnut',
+    data: {
+      labels: ['Toppers (≥80)', 'Average (40-79)', 'Weak (<40)'],
+      datasets: [{ data: [26, 76, 18], backgroundColor: ['rgba(16,185,129,0.8)','rgba(59,130,246,0.7)','rgba(239,68,68,0.7)'], borderColor: ['#10b981','#3b82f6','#ef4444'], borderWidth: 2, hoverOffset: 8 }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false, cutout: '65%',
+      plugins: {
+        legend: { position: 'bottom', labels: { color: '#94a3b8', boxWidth: 12, padding: 14, font: { size: 12 } } },
+        tooltip: { backgroundColor: '#1a2235', titleColor: '#f1f5f9', bodyColor: '#94a3b8', borderColor: '#1e2d45', borderWidth: 1 }
+      }
+    }
+  });
+
+  const ctx2 = document.getElementById('catTrendChart').getContext('2d');
+  new Chart(ctx2, {
+    type: 'line',
+    data: {
+      labels: semesters,
+      datasets: [
+        { label: 'Toppers', data: catToppers, borderColor: '#10b981', backgroundColor: 'transparent', tension: 0.4, pointRadius: 5, pointBackgroundColor: '#10b981', pointBorderColor: '#0a0e1a', pointBorderWidth: 2 },
+        { label: 'Average', data: catAverage, borderColor: '#3b82f6', backgroundColor: 'transparent', tension: 0.4, pointRadius: 5, pointBackgroundColor: '#3b82f6', pointBorderColor: '#0a0e1a', pointBorderWidth: 2 },
+        { label: 'Weak', data: catWeak, borderColor: '#ef4444', backgroundColor: 'transparent', tension: 0.4, borderDash: [5,4], pointRadius: 5, pointBackgroundColor: '#ef4444', pointBorderColor: '#0a0e1a', pointBorderWidth: 2 }
+      ]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { labels: { color: '#94a3b8', boxWidth: 12 } }, tooltip: { backgroundColor: '#1a2235', titleColor: '#f1f5f9', bodyColor: '#94a3b8', borderColor: '#1e2d45', borderWidth: 1 } },
+      scales: { x: { grid: gridOpts }, y: { grid: gridOpts } }
+    }
+  });
+
+  // Topper Table
+  const tbl = document.getElementById('topperTable');
+  tbl.innerHTML = `
+    <thead><tr>
+      <th>Rank</th><th>Name</th><th>Roll No</th><th>Avg Marks</th><th>Category</th><th>Trend</th>
+    </tr></thead>
+    <tbody>${topStudents.map(s => `
+      <tr>
+        <td><span class="rank">#${s.rank}</span></td>
+        <td><span class="student-name">${s.name}</span></td>
+        <td style="font-family:'DM Mono',monospace;font-size:12px;color:var(--muted)">${s.rollNo}</td>
+        <td>
+          <span style="color:var(--text);font-weight:600">${s.avg}</span>
+          <div class="prog-bar"><div class="prog-fill" style="width:${s.avg}%;background:${s.avg>=80?'#10b981':'#3b82f6'}"></div></div>
+        </td>
+        <td><span class="badge ${s.category==='Topper'?'badge-green':'badge-blue'}">${s.category}</span></td>
+        <td style="font-size:16px;color:${s.trend==='↑'?'#10b981':'#94a3b8'}">${s.trend}</td>
+      </tr>
+    `).join('')}</tbody>
+  `;
+})();
+
+// =========================================================
+// TAB 5 CHARTS
+// =========================================================
+(function() {
+  const ctx1 = document.getElementById('gradePieChart').getContext('2d');
+  new Chart(ctx1, {
+    type: 'pie',
+    data: {
+      labels: gradeLabels,
+      datasets: [{ data: gradeData, backgroundColor: gradeColors.map(c=>c+'cc'), borderColor: gradeColors, borderWidth: 2, hoverOffset: 10 }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: {
+        legend: { position: 'right', labels: { color: '#94a3b8', boxWidth: 12, padding: 12, font: { size: 11 } } },
+        tooltip: { backgroundColor: '#1a2235', titleColor: '#f1f5f9', bodyColor: '#94a3b8', borderColor: '#1e2d45', borderWidth: 1, callbacks: { label: ctx => ` ${ctx.label}: ${ctx.raw} students` } }
+      }
+    }
+  });
+
+  const ctx2 = document.getElementById('gradeStackChart').getContext('2d');
+  new Chart(ctx2, {
+    type: 'bar',
+    data: {
+      labels: semesters,
+      datasets: gradeLabels.map((lbl, i) => ({
+        label: lbl,
+        data: gradePerSem.map(r => r[i]),
+        backgroundColor: gradeColors[i] + 'bb',
+        borderColor: gradeColors[i],
+        borderWidth: 1,
+        borderRadius: i===6?4:0
+      }))
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { labels: { color: '#94a3b8', boxWidth: 10, font: {size:10} } }, tooltip: { backgroundColor: '#1a2235', titleColor: '#f1f5f9', bodyColor: '#94a3b8', borderColor: '#1e2d45', borderWidth: 1 } },
+      scales: {
+        x: { stacked: true, grid: gridOpts },
+        y: { stacked: true, grid: gridOpts }
+      }
+    }
+  });
+
+  // Grade Table
+  const tbl = document.getElementById('gradeTable');
+  const gradeShort = ['O','A+','A','B+','B','C','F'];
+  tbl.innerHTML = `
+    <thead><tr>
+      <th>Grade</th><th>Range</th>${semesters.map(s=>`<th>${s}</th>`).join('')}<th>Total</th>
+    </tr></thead>
+    <tbody>${gradeShort.map((g, i) => {
+      const rowData = gradePerSem.map(r => r[i]);
+      const total = rowData.reduce((a,b)=>a+b,0);
+      return `<tr>
+        <td><span class="badge" style="background:${gradeColors[i]}22;color:${gradeColors[i]}">${g}</span></td>
+        <td style="color:var(--muted);font-family:'DM Mono',monospace;font-size:11px">${gradeLabels[i].match(/\(.*\)/)[0]}</td>
+        ${rowData.map(v=>`<td style="color:var(--soft)">${v}</td>`).join('')}
+        <td style="color:var(--text);font-weight:600">${total}</td>
+      </tr>`;
+    }).join('')}</tbody>
+  `;
+})();
+
+// =========================================================
+// TAB SWITCHING
+// =========================================================
+function showTab(name) {
+  document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('tab-' + name).classList.add('active');
+  event.target.classList.add('active');
+}
+</script>
+</body>
+</html>
